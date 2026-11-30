@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { classifyFreshness, mpsToMph } from "@around-you/location-engine";
 import { AroundMap } from "@/components/Map";
-import { Badge, Button, Card, Row, Screen, Text } from "@/components/ui";
+import { Badge, Button, Card, Row, Screen, Text, PageTitle } from "@/components/ui";
 import { Empty, ErrorState, Loading, Offline, PermissionDenied } from "@/components/states";
 import { useApi } from "@/hooks/useApi";
 import { trackingStatus, type TrackingStatus } from "@/services/location-task";
@@ -22,10 +22,10 @@ export default function People() {
   const [status, setStatus] = useState<TrackingStatus | null>(null);
   useEffect(() => { trackingStatus().then(setStatus); }, []);
 
-  if (circles.loading && !circles.data) return <Screen><Loading /></Screen>;
-  if (circles.error) return <Screen><ErrorState message={circles.error} onRetry={circles.reload} /></Screen>;
+  if (circles.loading && !circles.data) return <Screen header="brand"><Loading /></Screen>;
+  if (circles.error) return <Screen header="brand"><ErrorState message={circles.error} onRetry={circles.reload} /></Screen>;
   if (!circles.data?.length) return (
-    <Screen>
+    <Screen header="brand">
       <Empty title="No circles yet" body="Create a private circle for family or friends, or join one with an invite code. Nobody sees your location until you turn sharing on." />
       <Button title="Create a circle" onPress={() => router.push("/people/circle-new")} />
       <Button kind="secondary" title="Join with a code" onPress={() => router.push("/people/join")} />
@@ -34,7 +34,8 @@ export default function People() {
   const me = members.data?.find((m) => m.isMe);
   const pins = (members.data ?? []).filter((m) => m.location && !m.isMe).map((m) => ({ id: m.userId, lat: m.location!.lat, lng: m.location!.lng, label: m.displayName, stale: m.freshness !== "live", onPress: () => router.push(`/people/member/${cid}/${m.userId}`) }));
   return (
-    <Screen>
+    <Screen header="brand">
+      <PageTitle icon="users" title="People" subtitle="Family, friends and live location sharing." />
       <Row>{circles.data.map((c) => <Button key={c.id} kind={c.id === cid ? "primary" : "secondary"} title={`${c.name}`} onPress={() => setActive(c.id)} />)}</Row>
       {status === "denied" && <PermissionDenied what="Location" why="Turn on location to see yourself on the map and share with your circle." />}
       {me && (

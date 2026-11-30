@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { capabilitiesFromXml, usernameToken } from "./onvif-client";
 import { ffmpegArgs, enforceRetention, listSegments } from "./recorder";
 import { go2rtcYaml } from "./go2rtc";
+import { snapshotArgs } from "./snapshot";
 import { pair, CloudClient } from "./cloud";
 
 describe("home bridge", () => {
@@ -22,6 +23,11 @@ describe("home bridge", () => {
     const a = ffmpegArgs("rtsp://u:p@192.168.1.4:554/s", "/rec");
     expect(a).toContain("copy");
     expect(a[a.indexOf("-segment_time") + 1]).toBe("300");
+  });
+  it("snapshots grab exactly one scaled frame to stdout", () => {
+    const a = snapshotArgs("rtsp://192.168.1.4:554/s");
+    expect(a[a.indexOf("-frames:v") + 1]).toBe("1");
+    expect(a.at(-1)).toBe("pipe:1");
   });
   it("go2rtc listens on localhost only", () => {
     const y = go2rtcYaml([{ cameraId: "c1", method: "rtsp", host: "192.168.1.4", port: 554, path: "/s", credentials: null }]);

@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Switch, View } from "react-native";
-import { RTCPeerConnection, RTCView, type MediaStream } from "react-native-webrtc";
+import { View } from "react-native";
+import { RTCPeerConnection, RTCView, type MediaStream } from "@/services/webrtc";
 import { ApiError } from "@around-you/api-client";
 import { profile, visibleControls } from "@around-you/camera-engine";
 import type { CameraCapability } from "@around-you/shared-types";
-import { Badge, Button, Card, Field, Row, Screen, Text } from "@/components/ui";
+import { Badge, Button, Card, Row, Screen, Text, Toggle } from "@/components/ui";
 import { ErrorState, Loading, Unsupported } from "@/components/states";
 import { useApi } from "@/hooks/useApi";
 import { api } from "@/services/api";
@@ -23,7 +23,6 @@ export default function CameraDetail() {
   const [liveErr, setLiveErr] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const pc = useRef<RTCPeerConnection | null>(null);
-  const [shareEmail, setShareEmail] = useState("");
 
   useEffect(() => () => { pc.current?.close(); }, []);
   if (cams.loading && !cams.data) return <Screen><Loading /></Screen>;
@@ -51,7 +50,7 @@ export default function CameraDetail() {
   };
 
   return (
-    <Screen>
+    <Screen headerVariant="dark">
       <Row><Text v="title" role="header">{cam.name}</Text><Badge label={cam.privacyMode ? "Privacy mode" : cam.status} tone={cam.status === "online" ? "good" : "warn"} /></Row>
       {cam.privacyMode ? <Unsupported feature="Live view" reason="Privacy mode is on for this camera." /> :
         !cam.capabilities.includes("live_view") ? <Unsupported feature="Live view" reason="Your Home Bridge hasn't verified a working video stream for this camera yet. See troubleshooting." /> : (
@@ -59,7 +58,7 @@ export default function CameraDetail() {
           {stream ? <RTCView streamURL={stream.toURL()} style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000", borderRadius: 14 }} objectFit="contain" accessibilityLabel={`Live video from ${cam.name}`} /> :
             <View style={{ aspectRatio: 16 / 9, backgroundColor: "#000", borderRadius: 14, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#F6F7F4" }}>{connecting ? "Connecting…" : "Not streaming"}</Text></View>}
           {liveErr && <Text role="alert">{liveErr}</Text>}
-          <Row>{stream ? <Button kind="secondary" title="Stop" onPress={() => { pc.current?.close(); setStream(null); }} /> : <Button title="Watch live" loading={connecting} onPress={startLive} />}</Row>
+          <Row>{stream ? <Button kind="secondary" title="Stop" onPress={() => { pc.current?.close(); setStream(null); }} /> : <Button title="Watch live" icon="play" loading={connecting} onPress={startLive} />}</Row>
         </Card>
       )}
       {controls.length > 0 && <Card><Text v="heading">Supported controls</Text><Text muted>{controls.join(" · ")}</Text></Card>}
@@ -71,10 +70,9 @@ export default function CameraDetail() {
       {cam.isOwner && (
         <Card>
           <Text v="heading">Camera settings</Text>
-          <Row><Text>Privacy mode</Text><Switch value={cam.privacyMode} accessibilityLabel="Privacy mode" onValueChange={async (v) => { await api.patch(`/api/cameras/${id}`, { privacyMode: v }); cams.reload(); }} /></Row>
-          <Field label="Share with (email)" value={shareEmail} onChangeText={setShareEmail} autoCapitalize="none" keyboardType="email-address" />
-          <Button kind="secondary" title="Share as viewer" disabled={!shareEmail} onPress={async () => { const r = await api.post<{ note: string }>(`/api/cameras/${id}/share`, { email: shareEmail, role: "viewer" }); setShareEmail(""); alert(r.note); }} />
-          <Button kind="danger" title="Remove camera" onPress={async () => { await api.del(`/api/cameras/${id}`); router.back(); }} />
+          <Row><Text style={{ flex: 1 }}>Privacy mode</Text><Toggle value={cam.privacyMode} label="Privacy mode" onValueChange={async (v) => { await api.patch(`/api/cameras/${id}`, { privacyMode: v }); cams.reload(); }} /></Row>
+          <Button icon="users" title="Sharing settings" onPress={() => router.push(`/cameras/sharing/${id}`)} />
+          <Button kind="danger" compact icon="trash-2" title="Remove camera" onPress={async () => { await api.del(`/api/cameras/${id}`); router.back(); }} />
         </Card>
       )}
     </Screen>

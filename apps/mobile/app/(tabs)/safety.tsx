@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { Linking } from "react-native";
 import { emergencyNumberFor, SAFETY_DISCLAIMER, CRASH_DETECTION_LABEL } from "@around-you/safety-engine";
-import { Badge, Button, Card, Row, Screen, Text } from "@/components/ui";
+import { Badge, Button, Card, Row, Screen, Text, PageTitle } from "@/components/ui";
 import { useApi } from "@/hooks/useApi";
 import { useSession } from "@/hooks/useSession";
 
@@ -17,9 +17,10 @@ export default function Safety() {
   const checkIns = useApi<CheckIn[]>("/api/safety/check-ins");
   const pending = (checkIns.data ?? []).filter((c) => !c.completedAt && Date.parse(c.dueAt) > Date.now() - 3600_000);
   return (
-    <Screen>
-      <Button kind="danger" title="SOS" icon="✚" a11yHint="Starts a 5-second countdown, then alerts your circle and emergency contacts" onPress={() => router.push("/safety/sos")} />
-      <Button kind="secondary" title={`Call ${num}`} a11yHint="Opens your phone dialer with the emergency number" onPress={() => Linking.openURL(`tel:${num}`)} />
+    <Screen header="brand">
+      <PageTitle icon="shield" title="Safety" subtitle="Emergency alerts and personal protection." />
+      <Button kind="dangerSolid" title="SOS" icon="alert-octagon" a11yHint="Starts a 5-second countdown, then alerts your circle and emergency contacts" onPress={() => router.push("/safety/sos")} />
+      <Button kind="secondary" icon="phone" title={`Call ${num}`} a11yHint="Opens your phone dialer with the emergency number" onPress={() => Linking.openURL(`tel:${num}`)} />
       <Text muted>{SAFETY_DISCLAIMER}</Text>
       <Card onPress={() => router.push("/safety/contacts")} label="Emergency contacts">
         <Row><Text v="heading">Emergency contacts</Text><Badge label={String(contacts.data?.length ?? 0)} /></Row>

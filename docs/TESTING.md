@@ -2,8 +2,8 @@
 
 | Suite | Command | Count | Needs |
 |---|---|---|---|
-| Unit (engines, auth, notifications, api-client, UI contrast, router, services) | `pnpm test` | 117 | nothing |
-| Integration (api-core on real Postgres + PostGIS) | `TEST_DATABASE_URL=… pnpm test` | 32 | disposable DB (**public schema is dropped**) |
+| Unit (engines, auth, notifications, api-client, UI contrast, router, services) | `pnpm test` | 120 | nothing |
+| Integration (api-core on real Postgres + PostGIS) | `TEST_DATABASE_URL=… pnpm test` | 39 | disposable DB (**public schema is dropped**) |
 | HTTP smoke test (built server or deployment) | `node scripts/smoke-test.mjs <url>` | 16 checks | running app + DB |
 | Typecheck (all 16 packages incl. mobile) | `pnpm typecheck` | — | — |
 | Mobile JS bundle | `cd apps/mobile && npx expo export --platform android` | — | — |

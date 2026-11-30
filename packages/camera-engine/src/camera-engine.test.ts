@@ -111,7 +111,7 @@ describe("camera access authorization", () => {
     const g = [{ userId: "v", cameraId: "c1", role: "viewer" as const }];
     expect(authorizeCamera({ ...base, userId: "v" }, "view_live", g)).toEqual({ allow: true });
     expect(authorizeCamera({ ...base, userId: "v" }, "control", g).allow).toBe(false);
-    expect(authorizeCamera({ ...base, userId: "v" }, "download", g).allow).toBe(false);
+    expect(authorizeCamera({ ...base, userId: "v" }, "configure", g).allow).toBe(false);
   });
   it("expired and revoked grants are denied", () => {
     expect(authorizeCamera({ ...base, userId: "v" }, "view_live", [{ userId: "v", cameraId: "c1", role: "viewer", validUntil: "2020-01-01T00:00:00Z" }])).toEqual({ allow: false, reason: "expired" });
@@ -121,6 +121,18 @@ describe("camera access authorization", () => {
     const g = [{ userId: "m", cameraId: "c1", role: "manager" as const }];
     expect(authorizeCamera({ ...base, privacyModeOn: true, userId: "m" }, "view_live", g)).toEqual({ allow: false, reason: "privacy_mode" });
     expect(authorizeCamera({ ...base, privacyModeOn: true, userId: "owner" }, "configure", [])).toEqual({ allow: true });
+  });
+  it("granular household permissions are enforced", () => {
+    const g = [{ userId: "sis", cameraId: "c1", role: "viewer" as const, permissions: ["live_view", "motion_alerts"] }];
+    expect(authorizeCamera({ ...base, userId: "sis" }, "view_live", g)).toEqual({ allow: true });
+    expect(authorizeCamera({ ...base, userId: "sis" }, "view_recordings", g)).toEqual({ allow: false, reason: "permission" });
+    expect(authorizeCamera({ ...base, userId: "sis" }, "talk", g)).toEqual({ allow: false, reason: "permission" });
+    expect(authorizeCamera({ ...base, userId: "sis" }, "download", g)).toEqual({ allow: false, reason: "permission" });
+  });
+  it("owner's pause-all blocks every grantee but not the owner", () => {
+    const g = [{ userId: "sis", cameraId: "c1", role: "manager" as const }];
+    expect(authorizeCamera({ ...base, ownerSharingPaused: true, userId: "sis" }, "view_live", g)).toEqual({ allow: false, reason: "sharing_paused" });
+    expect(authorizeCamera({ ...base, ownerSharingPaused: true, userId: "owner" }, "view_live", [])).toEqual({ allow: true });
   });
   it("platform admins get no feed access", () => {
     expect(authorizeCamera({ ...base, userId: "admin", isPlatformAdmin: true }, "view_live", [])).toEqual({ allow: false, reason: "admin_no_feed_access" });

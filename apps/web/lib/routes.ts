@@ -1,4 +1,4 @@
-import { AppError, account, admin, auth, automation, cameras, circles, locations, notifications, roads, safety } from "@around-you/api-core";
+import { AppError, account, admin, auth, automation, cameras, circles, households, locations, notifications, roads, safety } from "@around-you/api-core";
 import { checkDatabase } from "@around-you/database";
 import { decryptField } from "@around-you/authentication";
 import type { RouteDef } from "./http";
@@ -89,9 +89,19 @@ export const routes: RouteDef[] = [
   { method: "DELETE", path: "/cameras/:id", handler: async (c) => cameras.deleteCamera(db(c), await c.user(), c.params.id!) },
   { method: "POST", path: "/cameras/:id/share", handler: async (c) => cameras.shareCamera(db(c), await c.user(), c.params.id!, await c.body()) },
   { method: "DELETE", path: "/cameras/:id/share/:userId", handler: async (c) => cameras.revokeCameraShare(db(c), await c.user(), c.params.id!, c.params.userId!) },
-  { method: "POST", path: "/cameras/:id/live", rateLimit: 30, handler: async (c) => ({ ...(await cameras.createLiveTicket(db(c), c.deps.cfg, await c.user(), c.params.id!, gatewaySecret())), gatewayUrl: process.env.CAMERA_GATEWAY_URL ?? null }) },
+  { method: "POST", path: "/cameras/:id/live", rateLimit: 90, handler: async (c) => ({ ...(await cameras.createLiveTicket(db(c), c.deps.cfg, await c.user(), c.params.id!, gatewaySecret())), gatewayUrl: process.env.CAMERA_GATEWAY_URL ?? null }) },
   { method: "GET", path: "/cameras/:id/events", handler: async (c) => cameras.cameraEvents(db(c), await c.user(), c.params.id!) },
   { method: "GET", path: "/cameras/:id/recordings", handler: async (c) => cameras.cameraRecordings(db(c), await c.user(), c.params.id!) },
+
+  /* ---------- connected households & camera sharing ---------- */
+  { method: "GET", path: "/households/homes", handler: async (c) => households.connectedHomes(db(c), await c.user()) },
+  { method: "GET", path: "/households/privacy", handler: async (c) => households.privacyOverview(db(c), await c.user()) },
+  { method: "PUT", path: "/households/pause", handler: async (c) => households.setSharingPaused(db(c), await c.user(), await c.body()) },
+  { method: "POST", path: "/households/connections", rateLimit: 10, handler: async (c) => households.createConnection(db(c), await c.user(), c.deps.mailer, c.deps.cfg.appUrl, await c.body()) },
+  { method: "POST", path: "/households/accept", rateLimit: 10, handler: async (c) => households.acceptConnection(db(c), await c.user(), await c.body()) },
+  { method: "POST", path: "/households/connections/:id/revoke", handler: async (c) => households.revokeConnection(db(c), await c.user(), c.params.id!) },
+  { method: "GET", path: "/cameras/:id/sharing", handler: async (c) => households.getCameraSharing(db(c), await c.user(), c.params.id!) },
+  { method: "PUT", path: "/cameras/:id/sharing", handler: async (c) => households.setCameraSharing(db(c), await c.user(), c.params.id!, await c.body()) },
 
   /* ---------- home bridge ---------- */
   { method: "GET", path: "/bridges", handler: async (c) => cameras.listBridges(db(c), await c.user()) },

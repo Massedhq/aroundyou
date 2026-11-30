@@ -31,3 +31,6 @@ The app shows only verified controls (`visibleControls`). Live video never impli
 - **Always-on computer/NAS** for subscription-free recording (the phone doesn't record).
 - **Cloud-only cameras** (Arlo, Ring, Blink, many Nest models) can't stream to your storage. Recording stays with the manufacturer's plan or their own local hub.
 - **Battery cameras** sleep to save power and rarely offer RTSP.
+
+## Sharing with family and connected households
+Owners choose per camera: **only me**, **everyone in my family circle**, or **selected members** (circle members and connected households). Permissions are granular: watch live, watch recordings, two-way audio, motion alerts, download. Sharing can expire after 1 hour, 24 hours or 7 days. **Pause all shared camera access** blocks every grantee at once without touching the owner's own access. Revoking a household ends the connection and removes all grants between the two homes immediately.

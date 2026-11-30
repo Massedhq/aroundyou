@@ -45,8 +45,8 @@ npx expo run:ios                # macOS + Xcode
 ## Tests
 
 ```bash
-pnpm test                                   # 117 unit tests (no DB needed)
-TEST_DATABASE_URL=postgres://... pnpm test  # + 32 integration tests against PostGIS (drops that DB's public schema!)
+pnpm test                                   # 120 unit tests (no DB needed)
+TEST_DATABASE_URL=postgres://... pnpm test  # + 39 integration tests against PostGIS (drops that DB's public schema!)
 node scripts/smoke-test.mjs https://your-deployment   # end-to-end HTTP checks
 ```
 

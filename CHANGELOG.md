@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-11-30 (brand redesign + connected households)
+### Changed
+- Mobile app redesigned to match the official mockups: midnight brand header with the Around You logo and lime wave, light content area with rounded white cards, lime call-to-action buttons, "Live" pills, green status banners, branded tab bar, light/dark support
+- Official logo used for the app icon, Android adaptive icon, splash screen, in-app headers (dark and light variants) and the web app
+- Settings now follows the "Main navigation" list design; Welcome screen shows the full logo
+### Added
+- **Connected homes** (Cameras tab): your cameras + households that share with you, with real still frames from each camera
+- **Household privacy**: pause all shared camera access, connected households with status, revoke access
+- **Connect another household**: invite by email (sends the code) or phone (share sheet; SMS not enabled), or join with a code
+- **Per-camera sharing settings**: only me / everyone in my family circle / selected members; granular permissions (live, recordings, two-way audio, motion alerts, download); duration (1 h, 24 h, 7 days, until off); auto-save
+- Camera snapshots relayed from the Home Bridge through the camera gateway on demand (no cloud image storage)
+- Database migration 0001 (household_connections; granular grant permissions; camera share settings; account-wide sharing pause)
+- 10 new automated tests (granular permissions, pause-all, households, snapshot relay)
+### Fixed
+- Snapshot tiles could show the wrong camera's image from the HTTP cache (found in preview; gateway now sends `no-store`, client URLs are per camera)
+
 ## 0.1.0 — 2026-11-30 (initial build)
 ### Added
 - Monorepo (pnpm): mobile (Expo SDK 58), web (Next.js 15), 11 shared packages, 5 services

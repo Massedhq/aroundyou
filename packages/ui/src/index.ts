@@ -1,9 +1,19 @@
-/** Design tokens shared by mobile (React Native) and web (CSS variables). */
+/** Design tokens shared by mobile (React Native) and web (CSS variables). Matches the Around You brand mockups. */
 export const palette = {
   midnight: "#101820",
+  midnightDeep: "#0B1117",
   lime: "#D8F46A",
+  limeStrong: "#C6EC3C",
+  limeSoft: "#EEF8C8",
   pearl: "#F6F7F4",
   slate: "#87939F",
+  green: "#2E9E3E",
+  greenDeep: "#1F7A2C",
+  greenSoft: "#E7F5E4",
+  red: "#D92D20",
+  redSoft: "#FDECEA",
+  purple: "#9B6BDE",
+  blue: "#3B8BEB",
   danger: "#FF5A4E",
   dangerDark: "#C62828",
   warning: "#F5B841",
@@ -15,28 +25,34 @@ export interface Theme {
   mode: "light" | "dark";
   bg: string; surface: string; surfaceAlt: string; text: string; textMuted: string; border: string;
   accent: string; onAccent: string; danger: string; onDanger: string; warning: string; success: string;
+  /** Brand header is always midnight with the lime wave, in both modes. */
+  header: string; onHeader: string;
+  good: string; goodSoft: string; goodText: string; limeSoft: string; dangerSoft: string; shadow: string;
 }
 
-/** Lime on pearl fails contrast, so in light mode accent fills use midnight with lime used as highlight only. */
 export const lightTheme: Theme = {
-  mode: "light", bg: palette.pearl, surface: "#FFFFFF", surfaceAlt: "#ECEEE9", text: palette.midnight, textMuted: "#5B6670",
-  border: "#D9DDD6", accent: palette.midnight, onAccent: palette.lime, danger: palette.dangerDark, onDanger: "#FFFFFF",
-  warning: "#8A5A00", success: "#1E7A4C",
+  mode: "light", bg: "#F3F4F1", surface: "#FFFFFF", surfaceAlt: "#EEF0EC", text: palette.midnight, textMuted: "#4F5A64",
+  border: "#E3E6E1", accent: palette.lime, onAccent: palette.midnight, danger: palette.red, onDanger: "#FFFFFF",
+  warning: "#8A5A00", success: palette.greenDeep,
+  header: palette.midnight, onHeader: palette.pearl,
+  good: palette.green, goodSoft: palette.greenSoft, goodText: palette.greenDeep, limeSoft: palette.limeSoft, dangerSoft: palette.redSoft, shadow: "#101820",
 };
 export const darkTheme: Theme = {
   mode: "dark", bg: palette.midnight, surface: "#18232D", surfaceAlt: "#22303C", text: palette.pearl, textMuted: palette.slate,
   border: "#2C3A47", accent: palette.lime, onAccent: palette.midnight, danger: palette.danger, onDanger: palette.midnight,
   warning: palette.warning, success: palette.success,
+  header: palette.midnightDeep, onHeader: palette.pearl,
+  good: palette.success, goodSoft: "#173326", goodText: "#8FE3B0", limeSoft: "#2A3417", dangerSoft: "#3A1C1A", shadow: "#000000",
 };
 
-export const radius = { sm: 8, md: 14, lg: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
 export const space = (n: number) => n * 4;
 export const type = {
-  display: { size: 32, weight: "700" as const, lineHeight: 38 },
-  title: { size: 22, weight: "700" as const, lineHeight: 28 },
-  heading: { size: 17, weight: "600" as const, lineHeight: 22 },
+  display: { size: 30, weight: "800" as const, lineHeight: 36 },
+  title: { size: 24, weight: "800" as const, lineHeight: 30 },
+  heading: { size: 18, weight: "800" as const, lineHeight: 24 },
   body: { size: 15, weight: "400" as const, lineHeight: 21 },
-  caption: { size: 12, weight: "500" as const, lineHeight: 16 },
+  caption: { size: 13, weight: "500" as const, lineHeight: 18 },
 };
 
 /** WCAG relative luminance contrast ratio. */

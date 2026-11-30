@@ -17,7 +17,20 @@ export interface GatewayOptions {
 
 export function createGateway(o: GatewayOptions) {
   const bridges = new Map<string, WebSocket>();
-  const pending = new Map<string, { resolve: (sdp: string) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  const pending = new Map<string, { resolve: (v: string) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  const askBridge = (ws: WebSocket, msg: Record<string, unknown>, timeoutMs = 15_000) => {
+    const id = randomUUID();
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error("Bridge did not answer in time")); }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      ws.send(JSON.stringify({ id, ...msg }));
+    });
+  };
+  const verifyTicket = async (req: IncomingMessage) => {
+    const ticket = (req.headers.authorization ?? "").replace(/^Bearer /, "");
+    const { payload } = await jwtVerify(ticket, new TextEncoder().encode(o.ticketSecret), { audience: "camera-gateway", algorithms: ["HS256"] });
+    return { cameraId: String(payload.cam), bridgeId: String(payload.bridge) };
+  };
 
   const send = (res: ServerResponse, status: number, body: string, type = "application/json") => {
     res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
@@ -34,30 +47,33 @@ export function createGateway(o: GatewayOptions) {
     cors(req, res);
     if (req.method === "OPTIONS") return send(res, 204, "");
     if (req.url === "/health") return send(res, 200, JSON.stringify({ ok: true, bridges: bridges.size }));
+    if (req.method === "GET" && (req.url === "/snapshot" || req.url?.startsWith("/snapshot?"))) {
+      let claims: { cameraId: string; bridgeId: string };
+      try { claims = await verifyTicket(req); } catch { return send(res, 401, '{"error":"invalid or expired ticket"}'); }
+      const ws = bridges.get(claims.bridgeId);
+      if (!ws) return send(res, 503, '{"error":"Home Bridge is offline"}');
+      try {
+        const b64 = await askBridge(ws, { type: "snapshot", cameraId: claims.cameraId }, 12_000);
+        // Never cache at the HTTP layer: the URL alone doesn't identify the camera (the ticket does).
+        res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store", vary: "Authorization" });
+        return res.end(Buffer.from(b64, "base64"));
+      } catch (e) { return send(res, 502, JSON.stringify({ error: (e as Error).message })); }
+    }
     if (req.method !== "POST" || !req.url?.startsWith("/webrtc")) return send(res, 404, '{"error":"not found"}');
-    const ticket = (req.headers.authorization ?? "").replace(/^Bearer /, "");
     let claims: { cameraId: string; bridgeId: string };
-    try {
-      const { payload } = await jwtVerify(ticket, new TextEncoder().encode(o.ticketSecret), { audience: "camera-gateway", algorithms: ["HS256"] });
-      claims = { cameraId: String(payload.cam), bridgeId: String(payload.bridge) };
-    } catch { return send(res, 401, '{"error":"invalid or expired ticket"}'); }
+    try { claims = await verifyTicket(req); } catch { return send(res, 401, '{"error":"invalid or expired ticket"}'); }
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const c of req) { size += (c as Buffer).length; if (size > 64_000) return send(res, 413, '{"error":"offer too large"}'); chunks.push(c as Buffer); }
     const ws = bridges.get(claims.bridgeId);
     if (!ws) return send(res, 503, '{"error":"Home Bridge is offline"}');
-    const id = randomUUID();
     try {
-      const sdp = await new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error("Bridge did not answer in time")); }, 15_000);
-        pending.set(id, { resolve, reject, timer });
-        ws.send(JSON.stringify({ id, type: "webrtc_offer", cameraId: claims.cameraId, sdp: Buffer.concat(chunks).toString("utf8") }));
-      });
+      const sdp = await askBridge(ws, { type: "webrtc_offer", cameraId: claims.cameraId, sdp: Buffer.concat(chunks).toString("utf8") });
       send(res, 201, sdp, "application/sdp");
     } catch (e) { send(res, 502, JSON.stringify({ error: (e as Error).message })); }
   });
 
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 256_000 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2_000_000 });
   server.on("upgrade", async (req, socket, head) => {
     const id = String(req.headers["x-bridge-id"] ?? "");
     const auth = String(req.headers.authorization ?? "");
@@ -68,11 +84,12 @@ export function createGateway(o: GatewayOptions) {
       bridges.get(id)?.close(4000, "replaced");
       bridges.set(id, ws);
       ws.on("message", (raw) => {
-        const m = JSON.parse(String(raw)) as { id: string; sdp?: string; error?: string };
+        const m = JSON.parse(String(raw)) as { id: string; sdp?: string; jpeg?: string; error?: string };
         const p = pending.get(m.id);
         if (!p) return;
         clearTimeout(p.timer); pending.delete(m.id);
-        m.sdp ? p.resolve(m.sdp) : p.reject(new Error(m.error ?? "bridge error"));
+        const v = m.sdp ?? m.jpeg;
+        v ? p.resolve(v) : p.reject(new Error(m.error ?? "bridge error"));
       });
       ws.on("close", () => { if (bridges.get(id) === ws) bridges.delete(id); });
     });

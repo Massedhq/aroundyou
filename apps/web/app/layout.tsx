@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: { default: "Around You", template: "%s · Around You" },
   description: "Everything that matters. All around you.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/logo.svg" },
+  icons: { icon: "/icon-512.png", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { themeColor: "#101820", width: "device-width", initialScale: 1 };
 

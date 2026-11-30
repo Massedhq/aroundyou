@@ -12,6 +12,12 @@ Path params named `id`/`*Id` must be UUIDs. Default rate limit is 120 req/min pe
 
 Generated from `apps/web/lib/routes.ts` — the route table is the source of truth; validation schemas live in `packages/shared-types` and `packages/api-core`.
 
+## Health
+
+| Method | Path | Auth | Rate/min | Implementation |
+|---|---|---|---|---|
+| GET | `/health` | public | 120 | inline |
+| GET | `/health/db` | public | 10 | inline |
 
 ## Auth
 
@@ -95,9 +101,22 @@ Generated from `apps/web/lib/routes.ts` — the route table is the source of tru
 | DELETE | `/cameras/:id` | user | 120 | `cameras.deleteCamera` |
 | POST | `/cameras/:id/share` | user | 120 | `cameras.shareCamera` |
 | DELETE | `/cameras/:id/share/:userId` | user | 120 | `cameras.revokeCameraShare` |
-| POST | `/cameras/:id/live` | user | 30 | `cameras.createLiveTicket` |
+| POST | `/cameras/:id/live` | user | 90 | `cameras.createLiveTicket` |
 | GET | `/cameras/:id/events` | user | 120 | `cameras.cameraEvents` |
 | GET | `/cameras/:id/recordings` | user | 120 | `cameras.cameraRecordings` |
+
+## Connected households & camera sharing
+
+| Method | Path | Auth | Rate/min | Implementation |
+|---|---|---|---|---|
+| GET | `/households/homes` | user | 120 | `households.connectedHomes` |
+| GET | `/households/privacy` | user | 120 | `households.privacyOverview` |
+| PUT | `/households/pause` | user | 120 | `households.setSharingPaused` |
+| POST | `/households/connections` | user | 10 | `households.createConnection` |
+| POST | `/households/accept` | user | 10 | `households.acceptConnection` |
+| POST | `/households/connections/:id/revoke` | user | 120 | `households.revokeConnection` |
+| GET | `/cameras/:id/sharing` | user | 120 | `households.getCameraSharing` |
+| PUT | `/cameras/:id/sharing` | user | 120 | `households.setCameraSharing` |
 
 ## Home bridge
 
@@ -166,8 +185,16 @@ Generated from `apps/web/lib/routes.ts` — the route table is the source of tru
 | PUT | `/admin/flags` | user | 120 | `admin.setFlag` |
 | GET | `/admin/audit` | user | 120 | `admin.auditLog` |
 
-## Cron (vercel)
+## Cron (Vercel)
 
 | Method | Path | Auth | Rate/min | Implementation |
 |---|---|---|---|---|
 | GET | `/cron/maintenance` | cron secret | 5 | `account.executeDueDeletions`, `account.purgeLocationHistory`, `safety.escalateMissedCheckIns` |
+
+## Camera gateway (services/camera-gateway)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/webrtc` | live ticket (Bearer, 60 s) | SDP offer in, SDP answer out (relayed to the Home Bridge) |
+| GET | `/snapshot?camera=<id>` | live ticket | One JPEG frame grabbed on demand by the bridge; `Cache-Control: no-store`; never stored |
+| GET | `/health` | public | |

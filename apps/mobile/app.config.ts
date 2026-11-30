@@ -64,6 +64,7 @@ const config: ExpoConfig = {
     "@maplibre/maplibre-react-native",
     "@config-plugins/react-native-webrtc",
   ],
+  web: { bundler: "metro", output: "single", favicon: "./assets/icon.png" },
   experiments: { typedRoutes: true },
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000",

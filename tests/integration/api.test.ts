@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, tables as t, type Db } from "@around-you/database";
 import { totp } from "@around-you/authentication";
 import { decryptField } from "@around-you/authentication";
-import { account, admin, auth, cameras, circles, locations, notifications, roads, safety, type AuthContext, type Config, type Mailer } from "@around-you/api-core";
+import { account, admin, auth, cameras, circles, households, locations, notifications, roads, safety, type AuthContext, type Config, type Mailer } from "@around-you/api-core";
 import { eq } from "drizzle-orm";
 
 const URL_ = process.env.TEST_DATABASE_URL;
@@ -332,5 +332,77 @@ run("integration (Postgres + PostGIS)", () => {
       expect(await db.select().from(t.locationHistory).where(eq(t.locationHistory.userId, teen.ctx.userId))).toEqual([]);
       expect((await circles.circleMembers(db, mom.ctx, circleId)).some((x) => x.userId === teen.ctx.userId)).toBe(false);
     });
+  });
+});
+
+/* ---------------- Connected households & per-camera sharing ---------------- */
+run("integration: connected households", () => {
+  let me: Awaited<ReturnType<typeof signUpH>>; let sis: typeof me; let bro: typeof me; let stranger: typeof me;
+  let cameraId: string; let connId: string;
+  async function signUpH(email: string, name: string) {
+    await auth.register(db, cfg, mailer, { email, password: "Sup3rSecret!!", displayName: name, acceptedTermsVersion: "1", ageAttestation: "13_or_older" }, { ipHash: null });
+    const l = await auth.login(db, cfg, { email, password: "Sup3rSecret!!", platform: "ios" }, { ipHash: null, ua: null });
+    return { ctx: await auth.authenticate(db, cfg, `Bearer ${l.accessToken}`), login: l };
+  }
+  beforeAll(async () => {
+    me = await signUpH("h-me@example.com", "Avery"); sis = await signUpH("h-sis@example.com", "Sasha Evans");
+    bro = await signUpH("h-bro@example.com", "Ben"); stranger = await signUpH("h-x@example.com", "X");
+    const prop = await cameras.createProperty(db, me.ctx, { name: "Home" });
+    const b = await cameras.startBridgePairing(db, me.ctx, { propertyId: prop.id });
+    await cameras.completeBridgePairing(db, { pairingCode: b.pairingCode, version: "t" });
+    cameraId = (await cameras.addManualCamera(db, cfg, me.ctx, { propertyId: prop.id, name: "Front Door", method: "rtsp", host: "192.168.1.40", homeBridgeId: b.bridgeId })).cameraId;
+  }, 60_000);
+
+  it("invites by email and connects only the invited account", async () => {
+    const inv = await households.createConnection(db, me.ctx, mailer, cfg.appUrl, { name: "Sister's Home", city: "Houston, TX", contact: "h-sis@example.com" });
+    expect(inv.emailed).toBe(true);
+    expect(sent.at(-1)!.text).toContain(inv.code);
+    await expect(households.acceptConnection(db, stranger.ctx, { code: inv.code })).rejects.toMatchObject({ code: "invalid_invite" });
+    expect(await households.acceptConnection(db, sis.ctx, { code: inv.code })).toMatchObject({ connected: true });
+    connId = inv.id;
+    const p = await households.privacyOverview(db, me.ctx);
+    expect(p.households[0]).toMatchObject({ name: "Sister's Home", city: "Houston, TX", status: "active", sharing: "nothing_shared" });
+  });
+  it("phone invites return a code to share (no SMS)", async () => {
+    const inv = await households.createConnection(db, me.ctx, mailer, cfg.appUrl, { name: "Brother's Home", city: "Atlanta, GA", contact: "+1 404 555 0100" });
+    expect(inv.emailed).toBe(false);
+    await households.acceptConnection(db, bro.ctx, { code: inv.code });
+  });
+  it("connecting shares nothing until a camera is shared", async () => {
+    await expect(cameras.cameraRecordings(db, sis.ctx, cameraId)).rejects.toMatchObject({ status: 404 });
+  });
+  it("selected members get only the chosen permissions", async () => {
+    const before = await households.getCameraSharing(db, me.ctx, cameraId);
+    expect(before.people.map((p) => p.relation)).toEqual(["household", "household"]);
+    await expect(households.setCameraSharing(db, me.ctx, cameraId, { mode: "selected", userIds: [stranger.ctx.userId], permissions: ["live_view"], duration: "forever" })).rejects.toMatchObject({ status: 403 });
+    await households.setCameraSharing(db, me.ctx, cameraId, { mode: "selected", userIds: [sis.ctx.userId], permissions: ["live_view", "motion_alerts"], duration: "forever" });
+    expect((await cameras.createLiveTicket(db, cfg, sis.ctx, cameraId, "g".repeat(40))).ticket).toBeTruthy();
+    await expect(cameras.cameraRecordings(db, sis.ctx, cameraId)).rejects.toMatchObject({ status: 403 });
+    await expect(cameras.cameraRecordings(db, bro.ctx, cameraId)).rejects.toMatchObject({ status: 404 });
+    const homes = await households.connectedHomes(db, sis.ctx);
+    expect(homes.homes[1]).toMatchObject({ kind: "shared", name: "Avery's Home", sharedCameraCount: 1 });
+    expect((await households.privacyOverview(db, me.ctx)).activelySharedWith).toBe(1);
+    expect(await households.setCameraSharing(db, me.ctx, cameraId, { mode: "selected", userIds: [sis.ctx.userId], permissions: ["live_view", "recordings"], duration: "24h" })).toMatchObject({ sharedWith: 1 });
+    expect(await cameras.cameraRecordings(db, sis.ctx, cameraId)).toEqual([]);
+  });
+  it("pause all blocks every household but not the owner", async () => {
+    await households.setSharingPaused(db, me.ctx, { paused: true });
+    await expect(cameras.createLiveTicket(db, cfg, sis.ctx, cameraId, "g".repeat(40))).rejects.toMatchObject({ status: 403 });
+    expect((await households.connectedHomes(db, sis.ctx)).homes[1]).toMatchObject({ sharingPaused: true, cameras: [] });
+    expect((await cameras.createLiveTicket(db, cfg, me.ctx, cameraId, "g".repeat(40))).ticket).toBeTruthy();
+    await households.setSharingPaused(db, me.ctx, { paused: false });
+    expect((await cameras.createLiveTicket(db, cfg, sis.ctx, cameraId, "g".repeat(40))).ticket).toBeTruthy();
+  });
+  it("only me revokes everyone", async () => {
+    await households.setCameraSharing(db, me.ctx, cameraId, { mode: "only_me", userIds: [], permissions: ["live_view"], duration: "forever" });
+    await expect(cameras.cameraRecordings(db, sis.ctx, cameraId)).rejects.toMatchObject({ status: 404 });
+  });
+  it("revoking a household removes its access immediately", async () => {
+    await households.setCameraSharing(db, me.ctx, cameraId, { mode: "selected", userIds: [sis.ctx.userId], permissions: ["live_view"], duration: "forever" });
+    await households.revokeConnection(db, me.ctx, connId);
+    await expect(cameras.createLiveTicket(db, cfg, sis.ctx, cameraId, "g".repeat(40))).rejects.toMatchObject({ status: 404 });
+    expect((await households.privacyOverview(db, me.ctx)).households.map((h) => h.name)).toEqual(["Brother's Home"]);
+    await expect(households.revokeConnection(db, stranger.ctx, connId)).rejects.toMatchObject({ status: 404 });
+    await expect(households.getCameraSharing(db, sis.ctx, cameraId)).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -3,12 +3,19 @@
  * the web API, realtime service and home bridge share identical rules.
  */
 export type CameraRole = "owner" | "manager" | "viewer";
-export type CameraAction = "view_live" | "view_recordings" | "download" | "control" | "configure" | "share" | "delete";
+export type CameraAction = "view_live" | "view_recordings" | "download" | "talk" | "control" | "configure" | "share" | "delete";
+
+/** What a household/family member may do with a camera shared with them. */
+export const SHARE_PERMISSIONS = ["live_view", "recordings", "two_way_audio", "motion_alerts", "download"] as const;
+export type SharePermission = (typeof SHARE_PERMISSIONS)[number];
+const ACTION_PERMISSION: Partial<Record<CameraAction, SharePermission>> = {
+  view_live: "live_view", view_recordings: "recordings", download: "download", talk: "two_way_audio",
+};
 
 const MATRIX: Record<CameraRole, CameraAction[]> = {
-  owner: ["view_live", "view_recordings", "download", "control", "configure", "share", "delete"],
-  manager: ["view_live", "view_recordings", "download", "control", "configure"],
-  viewer: ["view_live", "view_recordings"],
+  owner: ["view_live", "view_recordings", "download", "talk", "control", "configure", "share", "delete"],
+  manager: ["view_live", "view_recordings", "download", "talk", "control", "configure"],
+  viewer: ["view_live", "view_recordings", "download", "talk"],
 };
 
 export interface CameraGrant {
@@ -19,6 +26,8 @@ export interface CameraGrant {
   validFrom?: string | null;
   validUntil?: string | null;
   revokedAt?: string | null;
+  /** Granular permissions. Undefined = role defaults (legacy grants). */
+  permissions?: readonly string[];
 }
 
 export interface AccessContext {
@@ -27,9 +36,11 @@ export interface AccessContext {
   cameraOwnerId: string;
   privacyModeOn: boolean;
   isPlatformAdmin?: boolean;
+  /** Owner pressed "Pause all shared camera access". */
+  ownerSharingPaused?: boolean;
 }
 
-export type AccessDecision = { allow: true } | { allow: false; reason: "no_grant" | "expired" | "revoked" | "privacy_mode" | "role" | "admin_no_feed_access" };
+export type AccessDecision = { allow: true } | { allow: false; reason: "no_grant" | "expired" | "revoked" | "privacy_mode" | "role" | "admin_no_feed_access" | "sharing_paused" | "permission" };
 
 export function authorizeCamera(ctx: AccessContext, action: CameraAction, grants: CameraGrant[], now = new Date()): AccessDecision {
   // Platform admins never get camera feeds by virtue of being admins.
@@ -44,7 +55,10 @@ export function authorizeCamera(ctx: AccessContext, action: CameraAction, grants
     if (g.revokedAt) return { allow: false, reason: "revoked" };
     if (g.validFrom && Date.parse(g.validFrom) > now.getTime()) return { allow: false, reason: "expired" };
     if (g.validUntil && Date.parse(g.validUntil) <= now.getTime()) return { allow: false, reason: "expired" };
+    if (ctx.ownerSharingPaused) return { allow: false, reason: "sharing_paused" };
     role = g.role;
+    const needed = ACTION_PERMISSION[action];
+    if (needed && g.permissions && !g.permissions.includes(needed)) return { allow: false, reason: "permission" };
   }
   // Privacy mode blocks live + recordings for everyone except owner configuring it.
   if (ctx.privacyModeOn && role !== "owner" && (action === "view_live" || action === "view_recordings" || action === "download")) {

@@ -59,6 +59,8 @@ export const users = pgTable("users", {
   ageAttestation: text("age_attestation").notNull().default("13_or_older"),
   status: text("status").notNull().default("active"), // active | suspended | pending_deletion
   failedLogins: integer("failed_logins").notNull().default(0),
+  /** "Pause all shared camera access" — owner keeps access; every grantee is blocked while set. */
+  cameraSharingPausedAt: ts("camera_sharing_paused_at"),
   lockedUntil: ts("locked_until"),
   createdAt: created(),
   updatedAt: updated(),
@@ -431,6 +433,10 @@ export const cameras = pgTable("cameras", {
   name: text("name").notNull(),
   room: text("room"),
   privacyMode: boolean("privacy_mode").notNull().default(false),
+  /** only_me | circle | selected — drives which grants exist (see camera-service.setCameraSharing) */
+  shareMode: text("share_mode").notNull().default("only_me"),
+  sharePermissions: text("share_permissions").array().notNull().default(sql`ARRAY['live_view','recordings','motion_alerts']::text[]`),
+  shareExpiresAt: ts("share_expires_at"),
   status: text("status").notNull().default("unknown"), // online | offline | unknown
   batteryPct: smallint("battery_pct"),
   lastSeenAt: ts("last_seen_at"),
@@ -462,12 +468,34 @@ export const cameraAccessPermissions = pgTable("camera_access_permissions", {
   cameraId: uuid("camera_id").notNull().references(() => cameras.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: cameraRoleEnum("role").notNull(),
+  /** Granular: live_view, recordings, two_way_audio, motion_alerts, download */
+  permissions: text("permissions").array().notNull().default(sql`ARRAY['live_view','recordings','motion_alerts']::text[]`),
   grantedBy: uuid("granted_by").notNull().references(() => users.id),
   validFrom: ts("valid_from"),
   validUntil: ts("valid_until"),
   revokedAt: ts("revoked_at"),
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.cameraId, t.userId] })]);
+
+/**
+ * A trusted link between two households (e.g. siblings). Created by an
+ * invite; once accepted, each side chooses which of ITS OWN cameras to share
+ * with the other via per-camera sharing. Revoking removes all grants.
+ */
+export const householdConnections = pgTable("household_connections", {
+  id: id(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  memberUserId: uuid("member_user_id").references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  city: text("city"),
+  inviteEmail: text("invite_email"),
+  invitePhone: text("invite_phone"),
+  codeHash: text("code_hash"),
+  codeExpiresAt: ts("code_expires_at"),
+  status: text("status").notNull().default("pending"), // pending | active | revoked
+  createdAt: created(),
+  acceptedAt: ts("accepted_at"),
+}, (t) => [index("household_owner_idx").on(t.ownerId), index("household_member_idx").on(t.memberUserId), uniqueIndex("household_code_uq").on(t.codeHash)]);
 
 export const cameraEvents = pgTable("camera_events", {
   id: id(),

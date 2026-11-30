@@ -1,13 +1,14 @@
 # BUILD_STATUS
 
-_Last updated: 2026-11-30 · Session 1 · Commit: see `git log -1`_
+_Last updated: 2026-11-30 · Session 2 (brand redesign + connected households) · Commit: see `git log -1`_
 
 Legend: ✅ implemented + automated tests pass · 🟡 implemented, **not yet verified on real devices/hardware** · 🟠 partial · ⛔ blocked (needs you / a third party) · ⬜ not started
 
 ## Verified in this session
 
 - `pnpm -r typecheck` clean across all 16 workspace packages
-- **149 tests passing**: 117 unit tests + 32 integration tests on real PostgreSQL 16 + PostGIS 3.4
+- **159 tests passing**: 120 unit tests + 39 integration tests on real PostgreSQL 16 + PostGIS 3.4
+- Session 2: the redesigned mobile screens were rendered from the real app code (web build at iPhone size) against the real API, camera gateway and a stand-in Home Bridge, and visually checked against the mockups
 - `next build` production build succeeds; an HTTP smoke test (`scripts/smoke-test.mjs`) passes 16/16 checks against the built server + real DB
 - Mobile: `tsc` clean; `expo export --platform android` produces a Hermes bundle; `expo prebuild` generates valid Android + iOS projects (permissions, background modes and the native module autolink)
 - **Not done:** Gradle/Xcode compile, any physical device run, any real camera, Neon/Vercel deployment
@@ -44,6 +45,9 @@ Legend: ✅ implemented + automated tests pass · 🟡 implemented, **not yet ve
 | 5 | Live view: camera-gateway (signaling) + bridge go2rtc + RN WebRTC viewer | ✅ gateway tests / 🟡 end-to-end | TURN not provided |
 | 6 | Home Bridge: pairing, config pull, ffmpeg recording, ffprobe capability verification, retention, storage reports, Docker | ✅ unit / 🟡 hardware | |
 | 6 | Recording metadata + listing | ✅ | |
+| 6 | Connected households (invite/accept/revoke), household privacy (pause all), per-camera sharing with granular permissions + duration | ✅ | Phone invites use the share sheet (SMS off) |
+| 6 | Camera still frames via bridge → gateway (on demand, not stored) | ✅ tests / 🟡 hardware | Needs gateway + bridge running |
+| 2 | Brand redesign to match mockups (logo, headers, cards, pills, banners, tab bar) | ✅ rendered & reviewed (web build) / 🟡 device | |
 | 6 | Remote recording playback / download | ⬜ | Files stay on bridge; remote playback route not built |
 | 6 | Detection (person/vehicle/animal/package) | 🟠 | Event pipeline + notifications exist; no on-bridge AI yet (Frigate integration planned) |
 | 6 | Two-way audio, PTZ UI, night vision, detection zones UI | ⬜/🟠 | PTZ transport exists in adapter; no UI |

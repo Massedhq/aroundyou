@@ -104,29 +104,41 @@ async function cameraWithGrants(db: Db, cameraId: string) {
   const [cam] = await db.select().from(t.cameras).where(eq(t.cameras.id, cameraId));
   if (!cam) throw notFound("Camera");
   const grants = (await db.select().from(t.cameraAccessPermissions).where(eq(t.cameraAccessPermissions.cameraId, cameraId))).map((g): CameraGrant => ({
-    userId: g.userId, cameraId: g.cameraId, role: g.role, validFrom: g.validFrom?.toISOString() ?? null, validUntil: g.validUntil?.toISOString() ?? null, revokedAt: g.revokedAt?.toISOString() ?? null,
+    userId: g.userId, cameraId: g.cameraId, role: g.role, validFrom: g.validFrom?.toISOString() ?? null, validUntil: g.validUntil?.toISOString() ?? null, revokedAt: g.revokedAt?.toISOString() ?? null, permissions: g.permissions,
   }));
-  return { cam, grants };
+  const [owner] = await db.select({ paused: t.users.cameraSharingPausedAt }).from(t.users).where(eq(t.users.id, cam.ownerId));
+  return { cam, grants, ownerSharingPaused: !!owner?.paused };
 }
 
 export async function requireCameraAccess(db: Db, ctx: AuthContext, cameraId: string, action: CameraAction) {
-  const { cam, grants } = await cameraWithGrants(db, cameraId);
-  const d = authorizeCamera({ userId: ctx.userId, cameraId, cameraOwnerId: cam.ownerId, privacyModeOn: cam.privacyMode, isPlatformAdmin: ctx.roles.some((r) => r.startsWith("admin:")) }, action, grants);
+  const { cam, grants, ownerSharingPaused } = await cameraWithGrants(db, cameraId);
+  const d = authorizeCamera({ userId: ctx.userId, cameraId, cameraOwnerId: cam.ownerId, privacyModeOn: cam.privacyMode, ownerSharingPaused, isPlatformAdmin: ctx.roles.some((r) => r.startsWith("admin:")) }, action, grants);
   if (!d.allow) {
     if (d.reason === "no_grant" || d.reason === "admin_no_feed_access" || d.reason === "revoked" || d.reason === "expired") throw notFound("Camera"); // don't reveal existence
-    throw forbidden(d.reason === "privacy_mode" ? "Privacy mode is on for this camera." : "You don't have permission for that.");
+    throw forbidden(d.reason === "privacy_mode" ? "Privacy mode is on for this camera." : d.reason === "sharing_paused" ? "Camera sharing is temporarily paused by the owner." : "You don't have permission for that.");
   }
   return cam;
 }
 
 export async function listCameras(db: Db, ctx: AuthContext) {
-  const shared = await db.select({ cameraId: t.cameraAccessPermissions.cameraId }).from(t.cameraAccessPermissions)
+  const shared = await db.select({ cameraId: t.cameraAccessPermissions.cameraId, permissions: t.cameraAccessPermissions.permissions }).from(t.cameraAccessPermissions)
     .where(and(eq(t.cameraAccessPermissions.userId, ctx.userId), isNull(t.cameraAccessPermissions.revokedAt), or(isNull(t.cameraAccessPermissions.validUntil), gt(t.cameraAccessPermissions.validUntil, new Date()))));
   const ids = shared.map((s) => s.cameraId);
   const cams = await db.select({ id: t.cameras.id, name: t.cameras.name, room: t.cameras.room, ownerId: t.cameras.ownerId, propertyId: t.cameras.propertyId, manufacturerId: t.cameras.manufacturerId, status: t.cameras.status, privacyMode: t.cameras.privacyMode, batteryPct: t.cameras.batteryPct, lastSeenAt: t.cameras.lastSeenAt })
     .from(t.cameras).where(ids.length ? or(eq(t.cameras.ownerId, ctx.userId), inArray(t.cameras.id, ids)) : eq(t.cameras.ownerId, ctx.userId));
   const caps = cams.length ? await db.select().from(t.cameraCapabilities).where(inArray(t.cameraCapabilities.cameraId, cams.map((c) => c.id))) : [];
-  return cams.map((c) => ({ ...c, isOwner: c.ownerId === ctx.userId, capabilities: caps.filter((x) => x.cameraId === c.id).map((x) => x.capability) }));
+  const ownerIds = [...new Set(cams.map((c) => c.ownerId).filter((o) => o !== ctx.userId))];
+  const owners = ownerIds.length ? await db.select({ id: t.users.id, paused: t.users.cameraSharingPausedAt }).from(t.users).where(inArray(t.users.id, ownerIds)) : [];
+  return cams.map((c) => {
+    const isOwner = c.ownerId === ctx.userId;
+    return {
+      ...c, isOwner,
+      capabilities: caps.filter((x) => x.cameraId === c.id).map((x) => x.capability),
+      /** null for your own cameras (you can do everything) */
+      permissions: isOwner ? null : shared.find((x) => x.cameraId === c.id)?.permissions ?? [],
+      sharingPaused: !isOwner && !!owners.find((o) => o.id === c.ownerId)?.paused,
+    };
+  });
 }
 
 export async function updateCamera(db: Db, ctx: AuthContext, cameraId: string, input: unknown) {
@@ -149,8 +161,9 @@ export async function shareCamera(db: Db, ctx: AuthContext, cameraId: string, in
   await requireCameraAccess(db, ctx, cameraId, "share");
   const [u] = await db.select({ id: t.users.id }).from(t.users).where(and(eq(t.users.email, d.email.toLowerCase()), isNull(t.users.deletedAt)));
   if (!u) return { shared: false, note: "If that person has an Around You account, they'll get access." }; // no enumeration
-  await db.insert(t.cameraAccessPermissions).values({ cameraId, userId: u.id, role: d.role, grantedBy: ctx.userId, validUntil: d.validUntil ? new Date(d.validUntil) : null })
-    .onConflictDoUpdate({ target: [t.cameraAccessPermissions.cameraId, t.cameraAccessPermissions.userId], set: { role: d.role, validUntil: d.validUntil ? new Date(d.validUntil) : null, revokedAt: null } });
+  const permissions = d.role === "manager" ? ["live_view", "recordings", "two_way_audio", "motion_alerts", "download"] : ["live_view", "recordings", "motion_alerts"];
+  await db.insert(t.cameraAccessPermissions).values({ cameraId, userId: u.id, role: d.role, permissions, grantedBy: ctx.userId, validUntil: d.validUntil ? new Date(d.validUntil) : null })
+    .onConflictDoUpdate({ target: [t.cameraAccessPermissions.cameraId, t.cameraAccessPermissions.userId], set: { role: d.role, permissions, validUntil: d.validUntil ? new Date(d.validUntil) : null, revokedAt: null } });
   await audit(db, { actorId: ctx.userId, action: "camera.shared", targetKind: "camera", targetId: cameraId, metadata: { role: d.role } });
   return { shared: true, note: "If that person has an Around You account, they'll get access." };
 }
@@ -231,7 +244,10 @@ export async function ingestBridgeReport(db: Db, bridge: { bridgeId: string; own
     const cam = allowed.get(e.cameraId);
     if (!cam) continue;
     const [ev] = await db.insert(t.cameraEvents).values({ cameraId: e.cameraId, kind: e.kind, zone: e.zone ?? null, snapshotRef: e.snapshotRef ?? null, occurredAt: new Date(e.occurredAt) }).returning({ id: t.cameraEvents.id });
-    const viewers = await db.select({ u: t.cameraAccessPermissions.userId }).from(t.cameraAccessPermissions).where(and(eq(t.cameraAccessPermissions.cameraId, e.cameraId), isNull(t.cameraAccessPermissions.revokedAt)));
+    const [own] = await db.select({ paused: t.users.cameraSharingPausedAt }).from(t.users).where(eq(t.users.id, cam.ownerId));
+    const viewers = own?.paused ? [] : (await db.select({ u: t.cameraAccessPermissions.userId, perms: t.cameraAccessPermissions.permissions, until: t.cameraAccessPermissions.validUntil }).from(t.cameraAccessPermissions)
+      .where(and(eq(t.cameraAccessPermissions.cameraId, e.cameraId), isNull(t.cameraAccessPermissions.revokedAt))))
+      .filter((v) => v.perms.includes("motion_alerts") && (!v.until || v.until > new Date()));
     const type = e.kind === "doorbell" ? "doorbell" : e.kind === "package" ? "package" : "camera_motion";
     const label = { motion: "Motion", person: "Person", vehicle: "Vehicle", animal: "Animal", package: "Package", doorbell: "Doorbell" }[e.kind];
     await notify(db, { userIds: [cam.ownerId, ...viewers.map((v) => v.u)], type, title: `${label} — ${cam.name}`, body: e.kind === "doorbell" ? "Someone is at the door." : `${label} detected.`, scopes: { camera: e.cameraId }, data: { cameraId: e.cameraId, eventId: ev!.id }, dedupeKey: `${e.kind}:${e.cameraId}:${e.occurredAt.slice(0, 16)}` }, push, rt);

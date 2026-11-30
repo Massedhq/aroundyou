@@ -9,3 +9,4 @@ export * as safety from "./safety-service";
 export * as account from "./account-service";
 export * as automation from "./automation-service";
 export * as admin from "./admin-service";
+export * as households from "./household-service";

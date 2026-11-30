@@ -8,6 +8,7 @@ import { enforceRetention, listSegments, Recorder } from "./recorder";
 import { localWebrtcAnswer, writeGo2rtcConfig } from "./go2rtc";
 import { tcpReachable } from "./health";
 import { verifyCamera } from "./verify";
+import { grabSnapshot } from "./snapshot";
 import { DATA_DIR, loadState, saveState } from "./state";
 
 const VERSION = "0.1.0";
@@ -83,8 +84,14 @@ function connectGateway() {
   if (!url) { console.log("[bridge] CAMERA_GATEWAY_WS_URL not set — remote live view disabled (local recording still works)."); return; }
   const ws = new WebSocket(url, { headers: { "x-bridge-id": state!.bridgeId, authorization: `Bridge ${state!.bridgeSecret}` } });
   ws.on("message", async (raw) => {
-    const msg = JSON.parse(String(raw)) as { id: string; type: "webrtc_offer"; cameraId: string; sdp: string };
-    if (msg.type !== "webrtc_offer" || !cameras.some((c) => c.cameraId === msg.cameraId)) {
+    const msg = JSON.parse(String(raw)) as { id: string; type: "webrtc_offer" | "snapshot"; cameraId: string; sdp: string };
+    const cam = cameras.find((c) => c.cameraId === msg.cameraId);
+    if (msg.type === "snapshot" && cam) {
+      try { ws.send(JSON.stringify({ id: msg.id, jpeg: (await grabSnapshot(cam)).toString("base64") })); }
+      catch (e) { ws.send(JSON.stringify({ id: msg.id, error: (e as Error).message })); }
+      return;
+    }
+    if (msg.type !== "webrtc_offer" || !cam) {
       ws.send(JSON.stringify({ id: msg.id, error: "unknown camera" }));
       return;
     }

@@ -2,14 +2,14 @@
  * Seeds REFERENCE data (camera manufacturers + feature flags) for any env.
  * Demo users are only created when SEED_DEMO_DATA=true AND NODE_ENV !== production.
  */
-import { neon } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import "./load-env";
 import { BRANDS } from "@around-you/camera-engine";
 import * as t from "../schema/index";
+import { getDb } from "../client";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL not set");
-const db = drizzle(neon(url));
+const db = getDb(url);
 
 for (const b of BRANDS) {
   await db.insert(t.cameraManufacturers)
@@ -30,3 +30,4 @@ console.log(`Seeded ${BRANDS.length} manufacturers and ${flags.length} feature f
 if (process.env.SEED_DEMO_DATA === "true" && process.env.NODE_ENV !== "production") {
   console.log("SEED_DEMO_DATA=true — demo data is for local development only. Create demo users via the app's registration flow.");
 }
+process.exit(0);

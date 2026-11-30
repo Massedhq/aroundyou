@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-11-30
+### Fixed
+- `pnpm db:migrate`, `db:seed` and `db:health` now read the `.env` at the repo root (they previously only saw shell variables and stopped with "DATABASE_URL not set")
+- The web app (`pnpm dev:web`) now loads the root `.env` too
+- Migrations run over a direct node-postgres connection and resolve the migrations folder correctly on Windows
+- Seed uses the configured `DATABASE_DRIVER` instead of always using Neon HTTP
+
 ## 0.2.1 — 2026-11-30
 ### Fixed
 - Windows setup no longer needs administrator rights: pnpm installs to your user folder instead of `corepack enable` (which fails with EPERM when Node is in Program Files)

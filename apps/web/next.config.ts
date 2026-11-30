@@ -1,4 +1,13 @@
 import type { NextConfig } from "next";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// The .env lives at the repo root, but Next only reads apps/web/.env. Load the root one too.
+for (let dir = process.cwd(); ; dir = dirname(dir)) {
+  const candidate = join(dir, ".env");
+  if (existsSync(candidate)) { process.loadEnvFile(candidate); break; }
+  if (dirname(dir) === dir) break;
+}
 
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && corepack enable && pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../.. && pnpm --filter @around-you/web build",
+  "crons": [
+    { "path": "/api/cron/maintenance", "schedule": "17 4 * * *" }
+  ],
+  "functions": {
+    "app/api/[...path]/route.ts": { "maxDuration": 30 }
+  }
+}

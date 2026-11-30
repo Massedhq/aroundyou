@@ -68,6 +68,7 @@ export class AroundYouClient {
 
   get = <T>(p: string) => this.request<T>(p);
   post = <T>(p: string, body?: unknown, auth = true) => this.request<T>(p, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }, auth);
+  put = <T>(p: string, body: unknown) => this.request<T>(p, { method: "PUT", body: JSON.stringify(body) });
   patch = <T>(p: string, body: unknown) => this.request<T>(p, { method: "PATCH", body: JSON.stringify(body) });
   del = <T>(p: string) => this.request<T>(p, { method: "DELETE" });
 }

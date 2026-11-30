@@ -1,0 +1,10 @@
+{
+  "name": "Around You",
+  "short_name": "Around You",
+  "description": "Everything that matters. All around you.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [{ "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

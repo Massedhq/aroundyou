@@ -31,8 +31,18 @@ export function getDb(url = process.env.DATABASE_URL, driver = process.env.DATAB
 }
 
 let cached: Db | null = null;
-/** Process-wide singleton for route handlers. */
+/**
+ * Process-wide singleton for route handlers. Returned as a lazy proxy so
+ * the connection (and the DATABASE_URL check) only happens on first use —
+ * unauthenticated requests are rejected without touching the database.
+ */
+const lazy = new Proxy({} as Db, {
+  get(_t, prop) {
+    cached ??= getDb();
+    const v = (cached as unknown as Record<string | symbol, unknown>)[prop];
+    return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(cached) : v;
+  },
+});
 export function db(): Db {
-  cached ??= getDb();
-  return cached;
+  return lazy;
 }

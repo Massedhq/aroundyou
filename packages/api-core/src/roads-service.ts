@@ -5,7 +5,10 @@ import {
   POLICE_DISCLAIMER, TrafficRegistry, WzdxProvider, allowFreeText, computeExpiry, confidence, confidenceLabel, extendOnConfirm,
   findDuplicate, gateReport, reporterTrust, requestRoute, shouldAutoRemove, type StoredReport,
 } from "@around-you/navigation-engine";
-import { latLng, roadReportInput, roadReportVote, routeRequestInput } from "@around-you/shared-types";
+import { roadReportInput, roadReportVote, routeRequestInput } from "@around-you/shared-types";
+
+/** Query-string coordinates arrive as strings. */
+const latLng = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
 import { z } from "zod";
 import { AppError, notFound, parse, type AuthContext, type Config } from "./core";
 

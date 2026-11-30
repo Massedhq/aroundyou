@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-11-30
+### Fixed
+- Windows setup no longer needs administrator rights: pnpm installs to your user folder instead of `corepack enable` (which fails with EPERM when Node is in Program Files)
+
 ## 0.2.0 — 2026-11-30 (brand redesign + connected households)
 ### Changed
 - Mobile app redesigned to match the official mockups: midnight brand header with the Around You logo and lime wave, light content area with rounded white cards, lime call-to-action buttons, "Live" pills, green status banners, branded tab bar, light/dark support

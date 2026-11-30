@@ -20,8 +20,9 @@ pnpm install
 # 4. Local .env (never overwrites an existing one)
 if (-not (Test-Path ".env")) {
   Copy-Item ".env.example" ".env"
-  $jwt = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
-  $enc = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $b1 = New-Object byte[] 48; $rng.GetBytes($b1); $jwt = [Convert]::ToBase64String($b1)
+  $b2 = New-Object byte[] 32; $rng.GetBytes($b2); $enc = [Convert]::ToBase64String($b2)
   (Get-Content ".env") -replace "AUTH_JWT_SECRET=.*", "AUTH_JWT_SECRET=$jwt" -replace "ENCRYPTION_KEY=REPLACE.*", "ENCRYPTION_KEY=$enc" | Set-Content ".env"
   Write-Host "Created .env with fresh local secrets. Add your Neon DATABASE_URL to it." -ForegroundColor Yellow
 } else { Write-Host ".env already exists - left unchanged" }

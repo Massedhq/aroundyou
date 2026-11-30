@@ -1,0 +1,53 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: aroundyou_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/aroundyou_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck all packages
+        run: pnpm -r --if-present typecheck
+      - name: Unit + integration tests
+        run: pnpm test
+      - name: Build web
+        run: pnpm --filter @around-you/web build
+      - name: Bundle mobile JS (Android)
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir /tmp/expo-export
+        env: { EXPO_OFFLINE: "1", CI: "1" }
+      - name: Migrations are in sync with schema
+        run: |
+          pnpm --filter @around-you/database generate
+          git diff --exit-code packages/database/migrations || (echo "Run 'pnpm db:generate' and commit migrations" && exit 1)
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (high+)
+        run: pnpm audit --audit-level high
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }

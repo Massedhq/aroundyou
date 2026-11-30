@@ -33,5 +33,11 @@
     "pg": "^8.13.1",
     "@types/pg": "^8.11.10",
     "drizzle-orm": "^0.38.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.3.0",
+      "react-dom": "19.3.0"
+    }
   }
 }

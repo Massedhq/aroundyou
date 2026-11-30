@@ -21,6 +21,17 @@ export interface NotifyInput {
 export interface RealtimePublisher { publish(userId: string, event: { kind: string; payload: unknown }): Promise<void> }
 export const noopPublisher: RealtimePublisher = { async publish() {} };
 
+/** Publishes to services/realtime. Fire-and-forget: realtime is a hint channel, never the source of truth. */
+export function httpPublisher(baseUrl: string, secret: string, fetchImpl: typeof fetch = fetch): RealtimePublisher {
+  return {
+    async publish(userId, event) {
+      try {
+        await fetchImpl(`${baseUrl.replace(/\/$/, "")}/publish`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify([{ userId, event }]), signal: AbortSignal.timeout(2000) });
+      } catch { /* realtime down → clients fall back to polling */ }
+    },
+  };
+}
+
 export async function notify(db: Db, input: NotifyInput, push: PushProvider | null, rt: RealtimePublisher = noopPublisher) {
   const unique = [...new Set(input.userIds)];
   if (!unique.length) return { delivered: 0 };

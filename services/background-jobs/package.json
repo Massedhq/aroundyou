@@ -1,0 +1,13 @@
+{
+  "name": "@around-you/background-jobs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "tsx src/main.ts", "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@around-you/api-core": "workspace:*",
+    "@around-you/database": "workspace:*",
+    "@around-you/notifications": "workspace:*"
+  },
+  "devDependencies": { "tsx": "^4.19.2" }
+}

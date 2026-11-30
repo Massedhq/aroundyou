@@ -1,0 +1,20 @@
+# Run from the repo root:  docker compose -f services/home-bridge/docker-compose.yml up -d
+# Pair first:              docker compose -f services/home-bridge/docker-compose.yml run --rm bridge npx tsx src/main.ts pair
+services:
+  bridge:
+    build: { context: ../.., dockerfile: services/home-bridge/Dockerfile }
+    restart: unless-stopped
+    network_mode: host        # needed for ONVIF multicast discovery on your LAN
+    environment:
+      - BRIDGE_DATA_DIR=/data
+      - RETENTION_DAYS=14
+      - RETENTION_MAX_GB=200
+      - CAMERA_GATEWAY_WS_URL=${CAMERA_GATEWAY_WS_URL:-}
+    volumes:
+      - ./data:/data          # put this on a large disk or a NAS mount
+  go2rtc:
+    image: alexxit/go2rtc:1.9.9
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./data/go2rtc.yaml:/config/go2rtc.yaml:ro

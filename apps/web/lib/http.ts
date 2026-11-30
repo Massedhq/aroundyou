@@ -1,4 +1,4 @@
-import { AppError, auth, configFromEnv, hashIp, mailerFromEnv, type AuthContext, type Config, type Mailer } from "@around-you/api-core";
+import { AppError, auth, configFromEnv, hashIp, mailerFromEnv, notifications, type AuthContext, type Config, type Mailer } from "@around-you/api-core";
 import { db, type Db } from "@around-you/database";
 import { ExpoPushProvider, type PushProvider } from "@around-you/notifications";
 
@@ -7,6 +7,7 @@ export interface Deps {
   cfg: Config;
   mailer: Mailer;
   push: PushProvider | null;
+  rt: notifications.RealtimePublisher;
 }
 
 let deps: Deps | null = null;
@@ -16,6 +17,9 @@ export function getDeps(): Deps {
     cfg: configFromEnv(),
     mailer: mailerFromEnv(),
     push: process.env.PUSH_ENABLED === "true" ? new ExpoPushProvider(process.env.EXPO_ACCESS_TOKEN) : null,
+    rt: process.env.REALTIME_URL && process.env.REALTIME_PUBLISH_SECRET
+      ? notifications.httpPublisher(process.env.REALTIME_URL, process.env.REALTIME_PUBLISH_SECRET)
+      : notifications.noopPublisher,
   };
   return deps;
 }

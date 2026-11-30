@@ -1,0 +1,20 @@
+{
+  "name": "@around-you/home-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs on an always-on computer at home: discovers cameras, records locally, relays authorized live view.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "pair": "tsx src/main.ts pair",
+    "discover": "tsx src/main.ts discover",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@around-you/camera-engine": "workspace:*",
+    "@around-you/shared-types": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": { "@types/ws": "^8.5.13", "tsx": "^4.19.2" }
+}

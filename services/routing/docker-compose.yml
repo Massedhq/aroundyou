@@ -1,0 +1,19 @@
+# Self-hosted Valhalla routing (open source, OSM data). Build tiles once, then serve.
+# Texas extract ≈ 0.6 GB download; tile build needs ~8 GB RAM and 30–60 min.
+# Start:  docker compose -f services/routing/docker-compose.yml up -d
+# Then set ROUTING_ENGINE_URL=https://<your-host>:8002 in Vercel.
+services:
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    restart: unless-stopped
+    ports: ["8002:8002"]
+    environment:
+      - tile_urls=https://download.geofabrik.de/north-america/us/texas-latest.osm.pbf
+      - use_tiles_ignore_pbf=True
+      - build_elevation=False
+      - build_admins=True
+      - build_time_zones=True
+      - serve_tiles=True
+      - server_threads=2
+    volumes:
+      - ./valhalla_tiles:/custom_files

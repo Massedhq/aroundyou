@@ -58,7 +58,7 @@ export const routes: RouteDef[] = [
   { method: "POST", path: "/blocks/:userId", handler: async (c) => circles.blockUser(db(c), await c.user(), c.params.userId!) },
 
   /* ---------- locations ---------- */
-  { method: "POST", path: "/locations", rateLimit: 240, handler: async (c) => locations.ingestLocations(db(c), await c.user(), await c.body(), { push: c.deps.push }) },
+  { method: "POST", path: "/locations", rateLimit: 240, handler: async (c) => locations.ingestLocations(db(c), await c.user(), await c.body(), { push: c.deps.push, rt: c.deps.rt }) },
   { method: "GET", path: "/trips", handler: async (c) => locations.myTrips(db(c), await c.user()) },
   { method: "GET", path: "/places", handler: async (c) => locations.listPlaces(db(c), await c.user()) },
   { method: "POST", path: "/places", handler: async (c) => locations.savePlace(db(c), await c.user(), await c.body()) },
@@ -93,6 +93,10 @@ export const routes: RouteDef[] = [
   { method: "POST", path: "/bridges", rateLimit: 10, handler: async (c) => cameras.startBridgePairing(db(c), await c.user(), await c.body()) },
   { method: "DELETE", path: "/bridges/:id", handler: async (c) => cameras.revokeBridge(db(c), await c.user(), c.params.id!) },
   { method: "POST", path: "/bridge/pair", rateLimit: 10, handler: async (c) => cameras.completeBridgePairing(db(c), await c.body()) },
+  { method: "GET", path: "/bridge/whoami", rateLimit: 120, handler: async (c) => {
+    const b = await cameras.authenticateBridge(db(c), c.req.headers.get("x-bridge-id"), c.req.headers.get("authorization"));
+    return { bridgeId: b.bridgeId };
+  } },
   { method: "GET", path: "/bridge/config", rateLimit: 60, handler: async (c) => {
     const b = await cameras.authenticateBridge(db(c), c.req.headers.get("x-bridge-id"), c.req.headers.get("authorization"));
     return cameras.bridgeConfig(db(c), c.deps.cfg, b, (s) => decryptField(s, c.deps.cfg.encryptionKeys));
@@ -112,7 +116,7 @@ export const routes: RouteDef[] = [
   { method: "GET", path: "/safety/contacts", handler: async (c) => safety.listContacts(db(c), await c.user()) },
   { method: "POST", path: "/safety/contacts", handler: async (c) => safety.addContact(db(c), await c.user(), await c.body()) },
   { method: "DELETE", path: "/safety/contacts/:id", handler: async (c) => safety.deleteContact(db(c), await c.user(), c.params.id!) },
-  { method: "POST", path: "/safety/sos", rateLimit: 10, handler: async (c) => safety.activateSos(db(c), await c.user(), await c.body(), { push: c.deps.push, mailer: c.deps.mailer, appUrl: c.deps.cfg.appUrl }) },
+  { method: "POST", path: "/safety/sos", rateLimit: 10, handler: async (c) => safety.activateSos(db(c), await c.user(), await c.body(), { push: c.deps.push, mailer: c.deps.mailer, appUrl: c.deps.cfg.appUrl, rt: c.deps.rt }) },
   { method: "POST", path: "/safety/sos/cancelled", handler: async (c) => safety.logCancelledSos(db(c), await c.user(), ((await c.body()) as { trigger?: unknown }).trigger) },
   { method: "POST", path: "/safety/sos/:id/resolve", handler: async (c) => safety.resolveSos(db(c), await c.user(), c.params.id!, { push: c.deps.push }) },
   { method: "GET", path: "/safety/sos", handler: async (c) => safety.sosHistory(db(c), await c.user()) },

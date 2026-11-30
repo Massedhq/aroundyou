@@ -131,3 +131,25 @@ export async function moderateReport(db: Db, ids: string[], action: "approve" | 
   const r = await db.update(t.roadReports).set({ status: action === "approve" ? "active" : "removed" }).where(inArray(t.roadReports.id, ids)).returning({ id: t.roadReports.id });
   return { updated: r.length };
 }
+
+/* ---------------- Geocoding (Photon-compatible) ----------------
+ * Set GEOCODER_URL to a self-hosted Photon (recommended) or a provider
+ * whose terms allow app use. Public Nominatim/Photon instances are for
+ * light use only — don't point production traffic at them.
+ */
+export async function geocode(q: unknown, near?: { lat: number; lng: number }, fetchImpl: typeof fetch = fetch) {
+  const query = z.string().trim().min(2).max(200).parse(q);
+  const base = process.env.GEOCODER_URL;
+  if (!base) throw new AppError(503, "geocoder_unavailable", "Address search isn't configured on this server yet.");
+  const url = new URL("/api", base);
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", "8");
+  if (near) { url.searchParams.set("lat", String(near.lat)); url.searchParams.set("lon", String(near.lng)); }
+  const r = await fetchImpl(url, { headers: { "user-agent": "AroundYou/0.1 (+https://aroundyou.example)" }, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new AppError(502, "geocoder_error", "Address search failed. Try again.");
+  const j = (await r.json()) as { features: Array<{ geometry: { coordinates: [number, number] }; properties: Record<string, string> }> };
+  return j.features.map((f) => {
+    const p = f.properties;
+    return { name: p.name ?? p.street ?? "Unnamed", address: [p.housenumber && p.street ? `${p.housenumber} ${p.street}` : p.street, p.city, p.state].filter(Boolean).join(", "), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], kind: p.osm_value ?? null };
+  });
+}

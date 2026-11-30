@@ -72,6 +72,11 @@ export const routes: RouteDef[] = [
   { method: "GET", path: "/reports", rateLimit: 240, handler: async (c) => { await c.user(); return roads.nearbyReports(db(c), Object.fromEntries(c.query)); } },
   { method: "POST", path: "/reports", rateLimit: 20, handler: async (c) => roads.createRoadReport(db(c), await c.user(), await c.body(), c.query.get("passenger") === "1") },
   { method: "POST", path: "/reports/:id/vote", rateLimit: 60, handler: async (c) => roads.voteReport(db(c), await c.user(), { ...((await c.body()) as object), reportId: c.params.id }) },
+  { method: "GET", path: "/geocode", rateLimit: 60, handler: async (c) => {
+    await c.user();
+    const lat = Number(c.query.get("lat")), lng = Number(c.query.get("lng"));
+    return roads.geocode(c.query.get("q"), Number.isFinite(lat) && Number.isFinite(lng) && c.query.get("lat") ? { lat, lng } : undefined);
+  } },
   { method: "GET", path: "/traffic", rateLimit: 120, handler: async (c) => { await c.user(); return roads.nearbyTraffic(db(c), Object.fromEntries(c.query)); } },
 
   /* ---------- cameras ---------- */
